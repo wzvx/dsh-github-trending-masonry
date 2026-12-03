@@ -10,7 +10,7 @@
 | --- | --- |
 | 仓库 | `C:\Users\Administrator\Documents\dsh-github-trending\dsh-github-trending-masonry`（分支 master；外层目录 `dsh-github-trending` 只是本机存放处，真正的插件仓库是内层这个） |
 | 远端 | https://github.com/wzvx/dsh-github-trending-masonry（2026-11-18 账号由 Zhang-Eli 改名为 wzvx） |
-| HEAD | `920fba8 chore(release): 0.3.3`，父提交 `3ea0e30 feat(support): publish wzvxio@gmail.com as the public support contact`；已同步 origin/master，工作树干净 |
+| HEAD | `920fba8 chore(release): 0.3.3`，父提交 `3ea0e30 feat(support): publish wzvxio@gmail.com as the public support contact`；已同步 origin/master，工作树干净。发版之后可能只有 `docs:` 提交，不改发布产物——判基线看 `git tag --points-at HEAD` 与 `npm view dsh-github-trending-masonry version`，别看 HEAD 文案 |
 | tag | `v0.1.0`…`v0.3.3`；`v0.3.3` 指向 `920fba8`（`git show v0.3.3:package.json` 已核过 tag 确实带新版本）。**没有 GitHub Release**（releases API 返回 0 条） |
 | npm | `dsh-github-trending-masonry@0.3.3` = latest；`dist.shasum 6e598e135d7bcbf3413a638eac19e3ea940f28f8`，21 files / 64.9 kB / unpacked 227.6 kB；线上已核对 `author.email` + `bugs.email` = `wzvxio@gmail.com`。历史 versions 里有一个 `0.0.0-stage`（早期占位，别删） |
 | 公开支持渠道 | `wzvxio@gmail.com`（作者 GitHub profile 上展示的同一个地址），四处落点：`package.json` author/bugs → npm 页面可见；`README.md:97` / `README.zh.md:93` Support 小节；`.github/SUPPORT.md`（GitHub 支持页，**刻意不进 npm tarball**，`files` 白名单不含 `.github/`）；面板页脚「联系支持」mailto（`client.js:46-47` 常量、`:753` MailIcon、`:1622-1633` 渲染） |
@@ -123,3 +123,4 @@ grep -rn '@deepseek-ai/dsh-' index.js client.js lib package.json   # 必须为�
 3. 桌面端确认面板能打开（侧栏 GitHub Trending），顺手完成第 6 节那条页脚目视验证。
 4. 查市场收录：`curl -s https://awesome-dsh-plugin.com/plugins.json | grep -c dsh-github-trending-masonry`（应 ≥1），以及 `…/index.json`。
 5. 向用户复述当前版本 / 测试数 / 未完成项，再动手；收工更新第 1、6 节并提交。
+6. 若本文件与实际不符（版本、测试数、市场状态、远端 URL），**以实际为准并当场修正本文件**——文档过期比没有文档更坑。
