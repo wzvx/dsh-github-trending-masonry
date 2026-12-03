@@ -4,14 +4,19 @@
   "type": "module",
   "description": "GitHub Trending in a masonry card panel with flat or Material-elevated styles: period tabs, category chips, quick star (GitHub account or local list) and a persistent cache for instant reopen.",
   "license": "MIT",
-  "author": "wei.zhang",
+  "author": {
+    "name": "wei.zhang",
+    "email": "wzvxio@gmail.com",
+    "url": "https://github.com/wzvx"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/wzvx/dsh-github-trending-masonry.git"
   },
   "homepage": "https://github.com/wzvx/dsh-github-trending-masonry#readme",
   "bugs": {
-    "url": "https://github.com/wzvx/dsh-github-trending-masonry/issues"
+    "url": "https://github.com/wzvx/dsh-github-trending-masonry/issues",
+    "email": "wzvxio@gmail.com"
   },
   "engines": {
     "node": ">=22"

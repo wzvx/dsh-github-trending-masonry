@@ -88,6 +88,13 @@ dsh plugin --profile desktop add dsh-github-trending-masonry
 - 插件只记录它自己发出的加星操作。你以前在 GitHub 上加过星的仓库，卡片上会显示为未加星，点一下即恢复；重复加星不会出错。
 - 如果 GitHub 改动了 Trending 页面的结构，面板会继续显示上一次缓存的榜单，待适配后自动恢复。
 
+## 联系支持
+
+本插件的公开支持邮箱：**wzvxio@gmail.com**（与 [作者 GitHub 主页](https://github.com/wzvx) 上展示的是同一个）。
+不方便在 issue 里写的事情可以直接发邮件：榜单打不开但复现内容涉及隐私、关于 token 存取的疑问、想私下提供的日志。
+
+Bug 和功能请求请提 [issue](https://github.com/wzvx/dsh-github-trending-masonry/issues)——那是修复能排进版本的最快路径。
+
 ---
 
 Trending 数据的抓取思路参考了 MIT 协议的 `@royalsan/dsh-github-trending` 插件；本插件为独立实现，界面、数据模型与缓存方式均为自己的方案。

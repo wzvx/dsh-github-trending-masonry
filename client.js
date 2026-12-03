@@ -42,6 +42,9 @@ window.__ModuleLoader__.load({
     const ISSUES_URL = REPO_URL + '/issues'
     const AUTHOR_NAME = 'wzvx'
     const AUTHOR_URL = 'https://github.com/' + AUTHOR_NAME
+    // Public support address (also shown on the author's GitHub profile).
+    const SUPPORT_EMAIL = 'wzvxio@gmail.com'
+    const SUPPORT_URL = 'mailto:' + SUPPORT_EMAIL
 
     /** Filled in apply(); the slot components are rendered by the shell, not by us. */
     let LOCALE = null
@@ -106,6 +109,7 @@ window.__ModuleLoader__.load({
       'state.failed': '账户状态加载失败',
       'notice.dismiss': '关闭提示',
       'feedback': '反馈问题',
+      'support': '联系支持',
       'developedBy': 'Developed by',
     }
 
@@ -169,6 +173,7 @@ window.__ModuleLoader__.load({
       'state.failed': 'Failed to load the account state',
       'notice.dismiss': 'Dismiss',
       'feedback': 'Feedback',
+      'support': 'Support',
       'developedBy': 'Developed by',
     }
 
@@ -742,6 +747,27 @@ window.__ModuleLoader__.load({
         h('path', {
           d: 'M13.2 8c0 2.5-2.3 4.5-5.2 4.5-.7 0-1.3-.1-1.9-.3l-2.9 1 .9-2.4c-.7-.7-1.2-1.7-1.2-2.8 0-2.5 2.3-4.5 5.1-4.5s5.2 2 5.2 4.5Z',
         }),
+      )
+    }
+
+    /** Small envelope icon matching the footer's "support" link. */
+    function MailIcon(props) {
+      const size = (props && props.size) || 14
+      return h(
+        'svg',
+        {
+          width: size,
+          height: size,
+          viewBox: '0 0 16 16',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+          'aria-hidden': 'true',
+        },
+        h('rect', { x: 1.6, y: 3.4, width: 12.8, height: 9.2, rx: 1.8 }),
+        h('path', { d: 'M2.4 4.8 8 8.9l5.6-4.1' }),
       )
     }
 
@@ -1592,6 +1618,17 @@ window.__ModuleLoader__.load({
           },
           h(FeedbackIcon, { size: 14 }),
           t('feedback'),
+        ),
+        h(
+          'a',
+          {
+            className: 'gtm-foot-link',
+            href: SUPPORT_URL,
+            title: t('support') + ' · ' + SUPPORT_EMAIL,
+            'aria-label': t('support') + ' · ' + SUPPORT_EMAIL,
+          },
+          h(MailIcon, { size: 14 }),
+          t('support'),
         ),
         h(
           'span',

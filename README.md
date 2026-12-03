@@ -92,6 +92,17 @@ environment variables are used as well.
 - If GitHub changes the Trending markup, the panel keeps showing the last cached
   board and recovers automatically once parsing is updated.
 
+## Support
+
+The public support contact for this plugin is **wzvxio@gmail.com** (the same
+address shown on the [author's GitHub profile](https://github.com/wzvx)). Email
+is the right channel when the issue tracker is inconvenient: a board that will
+not load and you cannot describe publicly, a question about how the token is
+handled, or a log you would rather send privately.
+
+For bugs and feature requests, [open an issue](https://github.com/wzvx/dsh-github-trending-masonry/issues)
+instead — that is how a fix gets scheduled into a release.
+
 ---
 
 The approach to reading GitHub Trending was inspired by the MIT-licensed
