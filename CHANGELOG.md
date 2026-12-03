@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3 - 2026-12-03
+
+- Published a public support address (`wzvxio@gmail.com`) wherever a user or a
+  GitHub programme reviewer would look for one: `bugs.email` and the author
+  block in `package.json`, a Support section in both READMEs, and a new
+  `.github/SUPPORT.md` that says which channel to use for what.
+- The panel footer gained a mailto link next to the feedback link, so support
+  is reachable from inside DSH without leaving the panel.
+
 ## 0.3.2 - 2026-11-19
 
 - README screenshots refreshed from the current UI: the light-theme

@@ -1,6 +1,6 @@
 {
   "name": "dsh-github-trending-masonry",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "type": "module",
   "description": "GitHub Trending in a masonry card panel with flat or Material-elevated styles: period tabs, category chips, quick star (GitHub account or local list) and a persistent cache for instant reopen.",
   "license": "MIT",
