@@ -1,8 +1,8 @@
 # GitHub Trending（dsh-github-trending-masonry）开发交接
 
 > 给下一个开发 session 的「项目记忆」。发版或收工时更新；新 session 开场先读这份文档，
-> 再读 CHANGELOG.md 与 `git log --oneline -10`。最后更新：2026-12-03（**0.3.3** 发布后：公开支持邮箱
-> `wzvxio@gmail.com` 进入 npm 元数据、两份 README、`.github/SUPPORT.md` 与面板页脚）。
+> 再读 CHANGELOG.md 与 `git log --oneline -10`。最后更新：2026-12-17（**0.4.0** 发布：两阶段刷新 / 模型选择 / Think level，
+> 英文 effort 名称直出、无说明小字；npm 与 tag 已核对）。
 
 ## 1. 当前状态
 
@@ -10,14 +10,14 @@
 | --- | --- |
 | 仓库 | `C:\Users\Administrator\Documents\dsh-github-trending\dsh-github-trending-masonry`（分支 master；外层目录 `dsh-github-trending` 只是本机存放处，真正的插件仓库是内层这个） |
 | 远端 | https://github.com/wzvx/dsh-github-trending-masonry（2026-11-18 账号由 Zhang-Eli 改名为 wzvx） |
-| HEAD | `920fba8 chore(release): 0.3.3`，父提交 `3ea0e30 feat(support): publish wzvxio@gmail.com as the public support contact`；已同步 origin/master，工作树干净。发版之后可能只有 `docs:` 提交，不改发布产物——判基线看 `git tag --points-at HEAD` 与 `npm view dsh-github-trending-masonry version`，别看 HEAD 文案 |
-| tag | `v0.1.0`…`v0.3.3`；`v0.3.3` 指向 `920fba8`（`git show v0.3.3:package.json` 已核过 tag 确实带新版本）。**没有 GitHub Release**（releases API 返回 0 条） |
-| npm | `dsh-github-trending-masonry@0.3.3` = latest；`dist.shasum 6e598e135d7bcbf3413a638eac19e3ea940f28f8`，21 files / 64.9 kB / unpacked 227.6 kB；线上已核对 `author.email` + `bugs.email` = `wzvxio@gmail.com`。历史 versions 里有一个 `0.0.0-stage`（早期占位，别删） |
+| HEAD | `84789b2 Release 0.4.0: two-phase board refresh, summary model picker and Think level`，父提交 `7874cec docs: note how to read HEAD vs release baseline in the handoff`；已同步 origin/master 与 `v0.4.0`，工作树干净。发版之后可能只有 `docs:` 提交，不改发布产物——判基线看 `git tag --points-at HEAD` 与 `npm view dsh-github-trending-masonry version`，别看 HEAD 文案 |
+| tag | `v0.1.0`…`v0.4.0`；`v0.4.0` 指向 `84789b2`（`git show v0.4.0:package.json` 已核过 tag 带的是 0.4.0）。**没有 GitHub Release**（releases API 返回 0 条） |
+| npm | `dsh-github-trending-masonry@0.4.0` = latest；`dist.shasum f402c7f5d0837448066dc7316a1ae14d39a9332c`（2026-12-17 发后与本地 `npm pack --dry-run` 一致），`gitHead 84789b2776cf45f7f9d82840655c50215358940d`，21 files / 83.2 kB / unpacked 303.6 kB；0.3.3 已核 `author.email` + `bugs.email` = `wzvxio@gmail.com`。历史 versions 里有一个 `0.0.0-stage`（早期占位，别删） |
 | 公开支持渠道 | `wzvxio@gmail.com`（作者 GitHub profile 上展示的同一个地址），四处落点：`package.json` author/bugs → npm 页面可见；`README.md:97` / `README.zh.md:93` Support 小节；`.github/SUPPORT.md`（GitHub 支持页，**刻意不进 npm tarball**，`files` 白名单不含 `.github/`）；面板页脚「联系支持」mailto（`client.js:46-47` 常量、`:753` MailIcon、`:1622-1633` 渲染） |
 | 本地安装 | profile `desktop` 用 link: 指向本仓库：`C:\Users\Administrator\.dsh\profiles\desktop\package.json` 里 `"dsh-github-trending-masonry": "link:C:/Users/Administrator/Documents/dsh-github-trending/dsh-github-trending-masonry"`，且已进 `dsh.profile.bundles`；改文件即生效（client 半边刷新页面，host 半边重启宿主） |
-| 测试 | `npm test` → **38/38** 通过（feed 5 + fetch 6 + summary 2 + security 11 + readme 6 + image 5 + warmup 3，约 4 s；沙箱里 spawn EPERM 时用 `node --test --test-isolation=none`，必须用真实 node：宿主进程里 `process.execPath` 是 Electron） |
-| 门禁 | 本 session **未注入** `publish_gate_*` 工具，且 `skill("publish-gate")` 载入报错 `loaded skill "publish-gate" source must be a string` → 0.3.3 走的是 `C:\Users\Administrator\.dsh\skills\dsh-plugin-publish\reference.md` §4/§5 的手动序列。手动自检已通过：`cordis.patch.yml` 用 `- insert:`、无 `@deepseek-ai/dsh-*` 依赖、`files` 含 `lib/`+`cordis.patch.yml`+`CHANGELOG.md`、`engines.node >= 22`、`exports["./client"]` 与 `dsh.client.platform` 齐备 |
-| 市场 | 已收录且在线（PR **#14897** 的精简描述已生效，发版无需再动条目）：源条目 `wzvx/awesome-dsh-plugin` → `data/plugins/wzvx__dsh-github-trending-masonry.yml`（只有 url/name/category/description，**不含版本号**）；构建产物 `https://awesome-dsh-plugin.com/plugins.json`（14434 条，命中 1）与 `https://awesome-dsh-plugin.com/index.json`（format 1，7585 条）里的 `version` 由站点探针刷新，**当前仍显示 0.3.2**；downloads 2196（2026-11-03→12-02）、stars 0 |
+| 测试 | `npm test` → **47/47** 通过（9 个测试文件：client / feed / fetch / image / readme / security / settings / summary / warmup，约 4 s；沙箱里 spawn EPERM 时用 `node --test --test-isolation=none`，必须用真实 node：宿主进程里 `process.execPath` 是 Electron） |
+| 门禁 | 本 session 同样未注入 `publish_gate_*` 工具；0.4.0 用全局 runner `node ~/.dsh/skills/dsh-plugin-publish/_gate_run.mjs . publish_gate '{}'`：发布前 `safeToPublish: true`（0 error / 4 warn，均为已知误报，`git-tag-elsewhere` 在 push 后消失），发布后只剩 `version-taken`（预期）。手动自检通过：`cordis.patch.yml` 用 `- insert:`、无 `@deepseek-ai/dsh-*` 依赖、`files` 含 `lib/`+`cordis.patch.yml`+`CHANGELOG.md`、`engines.node >= 22`、`exports["./client"]` 与 `dsh.client.platform` 齐备 |
+| 市场 | 已收录且在线（PR **#14897** 的精简描述已生效，发版无需再动条目）：源条目 `wzvx/awesome-dsh-plugin` → `data/plugins/wzvx__dsh-github-trending-masonry.yml`（只有 url/name/category/description，**不含版本号**）；构建产物 `https://awesome-dsh-plugin.com/plugins.json`（14434 条，命中 1）与 `https://awesome-dsh-plugin.com/index.json`（format 1，7585 条）里的 `version` 由站点探针刷新，**2026-12-17 发后站点仍显示 0.3.3**，探针稍后会刷新到 0.4.0；downloads 2196（2026-11-03→12-02）、stars 0 |
 
 ## 2. 架构地图
 
@@ -81,7 +81,7 @@ grep -rn '@deepseek-ai/dsh-' index.js client.js lib package.json   # 必须为�
 
 1. `package.json` bump 版本 + `CHANGELOG.md` 加小节（版本号**必须问用户**，不要自作主张）。
 2. `npm test` 全绿；门禁（若有）跑到 0 error。没有门禁工具时按第 3 节的等价核验。
-3. `npm pack --dry-run` 记录 shasum 与文件数（0.3.3：21 files / 64.9 kB / `6e598e1…`）。
+3. `npm pack --dry-run` 记录 shasum 与文件数（0.4.0：21 files / 83.2 kB / `f402c7f…`）。
 4. `git commit` → `git tag vX.Y.Z` → **`git show vX.Y.Z:package.json` 确认 tag 带的是新版本**（真实事故：工作树改了版本没提交，tag 打在旧提交上，版本号被 npm 永久占用只能改发）→ push master 与 tag。
 5. `npm publish --access public`。之后 registry 有 **35–252 秒**不可见，属正常；`npm view` 还会命中本地 manifest 缓存，所以核对**必须加 `--prefer-online`**。这期间**绝不重复 publish**，等一会再读。
 6. 逐字节比对 `npm view <pkg>@<ver> dist.shasum` 与本地 shasum：相同才算「线上就是这份构建」。**比 shasum，不比版本号** —— 版本号相同而字节不同是最常见的自欺。
@@ -127,7 +127,7 @@ grep -rn '@deepseek-ai/dsh-' index.js client.js lib package.json   # 必须为�
 ## 7. 新 session 开场清单
 
 1. 读本文件 + `CHANGELOG.md` 最近两条 + `git log --oneline -10`。
-2. `npm test` 确认 **25/25**；`npm view dsh-github-trending-masonry --prefer-online version` 应为 0.3.3；确认 profile 的 link: 仍在。
+2. `npm test` 确认 **47/47**；`npm view dsh-github-trending-masonry --prefer-online version` 应为 0.4.0；确认 profile 的 link: 仍在。
 3. 桌面端确认面板能打开（侧栏 GitHub Trending），顺手完成第 6 节那条页脚目视验证。
 4. 查市场收录：`curl -s https://awesome-dsh-plugin.com/plugins.json | grep -c dsh-github-trending-masonry`（应 ≥1），以及 `…/index.json`。
 5. 向用户复述当前版本 / 测试数 / 未完成项，再动手；收工更新第 1、6 节并提交。
