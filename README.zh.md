@@ -12,6 +12,8 @@
 
 - **日榜 / 周榜 / 月榜**：GitHub Trending 三个时间维度的热门仓库，切换标签即可对照趋势。
 - **每个项目一段读得懂的中文简介**：由 Harness 的模型（当前默认模型，无需额外 API Key）为仓库撰写 2–4 句通顺介绍，外加 3–4 条亮点，讲清楚它是什么、解决什么问题，读起来像人写的，不像机翻的 README 片段。
+- **简介模型可以换**：点右上角 GitHub 账户按钮，弹窗里的「简介生成模型」可以点开选择任意可用模型（列表标出推理 / 非推理）；默认跟随当前模型，也可以换一个更快的非推理模型来写简介。选好模型后，下面的 **Think level** 还能把推理调低或关闭（档位由模型自己声明，直接显示模型返回的英文名称，如 Off / Low / High / Max；默认取最低档）。
+- **先出榜，简介后补**：打开面板或刷新时先返回并显示 Trending 列表；缓存过期时先展示上一次的榜单，后台再抓新榜。模型简介在后台生成并逐张卡补上，不再让整页等所有摘要。
 - **跟随 DSH 界面语言**：中文面板得到中文简介，英文面板得到英文简介，与界面一致。
 - **瀑布流卡片**：自适应列宽，简介长的卡片自然更高，整页连续滚动，一屏能看到更多项目。
 - **切换零等待**：当前榜单出现后，另外两个榜单已在后台准备好；再次打开面板会立刻呈现上次的内容，刷新按钮才会重新获取实时数据。
@@ -34,6 +36,8 @@ dsh plugin --profile desktop add dsh-github-trending-masonry
 - 顶部切换 **日榜 / 周榜 / 月榜**，用分类标签筛掉不感兴趣的方向，点卡片右上角的星标加星。
 - **我的收藏** 按时间倒序列出加过星的仓库：标 `GitHub` 的表示已经同步到你的真实账号，标 `本地` 的表示只存在这台机器上。
 - 右上角的账号按钮可以 **连接 GitHub**：填一个 Personal Access Token（classic token，勾上 `public_repo` 就够给公开仓库加星），之后加星会直接打到你自己的 GitHub 账号。不连接也能正常用，收藏只保存在本机；断开连接不会删掉本地收藏。
+- 同一个弹窗里的 **简介生成模型** 点开就能选：默认跟随当前默认模型，也可以选任意具体模型；选择会立即保存，只影响之后新生成的简介（已有缓存不会重写），断开 GitHub 账户也不会清掉这个选择。
+- 模型栏下方的 **Think level** 会列出当前模型实际支持的推理档位：不同模型的档位数量、顺序和 id 都可能不同（例如 Off / Low / Medium / High / XHigh / Max），这里不写死，只按模型声明的列表展示和保存；档位直接显示模型目录返回的英文原文，不做中文映射。点一下立即保存并用于之后的简介生成，默认选中最低档。**只有模型声明了 `off` 才会出现 `Off`**（DeepSeek 官方模型有；部分自定义服务需要在其配置里声明 `off:`，见下文）。若换了模型后已保存的档位不被支持，会自动回退到新模型的最低档。
 
 ## 版本记录
 
@@ -65,19 +69,29 @@ dsh plugin --profile desktop add dsh-github-trending-masonry
     warmup: true          # DSH 启动后是否后台预热上次查看的榜单与图片
     warmupDelayMs: 1500   # 预热前的等待毫秒数，0..60000，默认 1500 毫秒
     summaries: true       # 是否让模型写简介；关掉后显示 README 摘录的翻译
-    summaryProvider: ''   # 换用别的模型服务
-    summaryModel: ''      # 换用别的模型
+    summaryProvider: ''   # 旧配置方式：固定简介模型服务；界面里选过模型后会被覆盖
+    summaryModel: ''      # 旧配置方式：固定简介模型；需与 summaryProvider 同时填写
     summaryConcurrency: 6 # 同时进行的模型调用数，1..8
     summaryTimeoutMs: 60000
+    summaryMaxTokens: 800  # 单次简介生成的输出上限，256..1600
+    summaryInputChars: 3000 # 发给模型的 README 摘录长度，1000..8000
+    enrichDeadlineMs: 8000 # 每个榜单简介生成的软截止毫秒数，1000..120000
+    readmeTimeoutMs: 12000 # 单个仓库 README 抓取的总时限，2000..30000
     dataDir: ''           # 缓存与收藏的存放目录
     token: ''             # 不想在界面里填 token 时可在这里写死
 ```
+
+简介模型的优先级：在 GitHub 账户弹窗里保存的选择 > 这里的 `summaryProvider` + `summaryModel`（两者都填写）> DSH 当前默认模型。在弹窗里选择 **跟随当前默认模型** 后，即使这里写了固定配置，也会显式跟随 DSH 的当前默认模型；已有简介缓存不会因为换模型而重写。
+
+**Think level** 单独保存在 `state.json` 的 `summaryThinkLevel` 中，只影响简介生成：点击档位后下一次模型调用就会使用该 `reasoningEffort`；未选择时或档位不被当前模型支持时，使用该模型声明的最低档（与之前的行为一致）。
+
+Think level 的选项完全来自模型元数据里的 `reasoning.efforts`：每个 effort 的 `id` 就是保存和发送的值，界面直接显示模型目录返回的英文 `name`（没有 `name` 时才回退到原始 id），不做中文映射。因此 `off`、`low`、`medium`、`high`、`xhigh`、`max` 等不同命名都能正常显示和生效，不需要逐个匹配。**`Off` 是否出现也取决于模型声明**：如果列表里最低只有 `Low`，说明该模型没有声明 `off` 档位。使用 pi-ai 自定义 provider 时，可以在该模型的 `reasoningEfforts` 下增加一个不写值的 `off:`（交由 pi-ai 按协议关闭推理），DSH 的模型目录和这里的 Think level 就会自动出现 `Off`。
 
 没有在界面里连接账号时，环境变量 `GITHUB_TOKEN` / `GH_TOKEN` 也会被使用。
 
 ## 数据与隐私
 
-- 榜单缓存、简介缓存、「我的收藏」和账号信息都只存在本机 profile 的
+- 榜单缓存、简介缓存、「我的收藏」、账号信息、简介模型选择与 Think level 都只存在本机 profile 的
   `plugin-data/github-trending-masonry/` 目录里。
 - GitHub token 保存在 DSH 的凭据服务中；凭据服务不可用时，退回本机上一个只有当前用户能读的 JSON 文件。除了 GitHub 本身，插件不会把 token 发往任何地方。
 - 项目简介由 DSH 自身的模型服务生成，不需要你另外准备 API Key。

@@ -55,6 +55,7 @@ window.__ModuleLoader__.load({
       'subtitle': '日榜 / 周榜 / 月榜 · 扁平卡片瀑布流，点击星标即可收藏',
       'refresh': '刷新',
       'refreshing': '刷新中',
+      'enriching': '简介生成中',
       'tab.label': '视图',
       'tab.trending': '趋势',
       'tab.collection': '我的收藏',
@@ -106,6 +107,26 @@ window.__ModuleLoader__.load({
       'account.disconnecting': '断开中…',
       'account.saveFailed': 'GitHub 账户保存失败',
       'account.disconnectFailed': '断开连接失败',
+      'model.section': '简介生成模型',
+      'model.loading': '正在读取模型列表…',
+      'model.loadFailed': '模型列表加载失败',
+      'model.saveFailed': '模型选择保存失败',
+      'model.retry': '重试',
+      'model.followDefault': '跟随当前默认模型',
+      'model.currentDefault': '当前默认',
+      'model.sourceDefault': '跟随当前默认',
+      'model.sourceSelected': '自定义模型',
+      'model.sourceConfig': '由配置指定',
+      'model.sourceNone': '未选择模型',
+      'model.noDefault': '未找到当前默认模型',
+      'model.noModels': '没有读到可选模型',
+      'model.reasoning': '推理',
+      'model.nonReasoning': '非推理',
+      'model.saving': '正在保存…',
+      'model.menuAria': '可选模型列表',
+      'think.label': 'Think level',
+      'think.unavailable': '当前模型没有可选的 Think level。',
+      'think.saveFailed': 'Think level 保存失败',
       'state.failed': '账户状态加载失败',
       'notice.dismiss': '关闭提示',
       'feedback': '反馈问题',
@@ -119,6 +140,7 @@ window.__ModuleLoader__.load({
       'subtitle': 'Daily / weekly / monthly boards as flat masonry cards with one-click starring',
       'refresh': 'Refresh',
       'refreshing': 'Refreshing',
+      'enriching': 'Writing summaries',
       'tab.label': 'Views',
       'tab.trending': 'Trending',
       'tab.collection': 'Saved',
@@ -170,6 +192,26 @@ window.__ModuleLoader__.load({
       'account.disconnecting': 'Disconnecting…',
       'account.saveFailed': 'Failed to save the GitHub account',
       'account.disconnectFailed': 'Failed to disconnect',
+      'model.section': 'Summary model',
+      'model.loading': 'Loading models…',
+      'model.loadFailed': 'Failed to load the model list',
+      'model.saveFailed': 'Failed to save the model choice',
+      'model.retry': 'Retry',
+      'model.followDefault': 'Follow current default model',
+      'model.currentDefault': 'Current default',
+      'model.sourceDefault': 'Following the current default',
+      'model.sourceSelected': 'Custom model',
+      'model.sourceConfig': 'Set by config',
+      'model.sourceNone': 'No model selected',
+      'model.noDefault': 'No current default model found',
+      'model.noModels': 'No selectable models were found',
+      'model.reasoning': 'Reasoning',
+      'model.nonReasoning': 'Non-reasoning',
+      'model.saving': 'Saving…',
+      'model.menuAria': 'Available models',
+      'think.label': 'Think level',
+      'think.unavailable': 'This model exposes no Think level options.',
+      'think.saveFailed': 'Failed to save the Think level',
       'state.failed': 'Failed to load the account state',
       'notice.dismiss': 'Dismiss',
       'feedback': 'Feedback',
@@ -188,6 +230,92 @@ window.__ModuleLoader__.load({
 
     function isObject(value) {
       return !!value && typeof value === 'object'
+    }
+
+    function normalizeModelRoute(value) {
+      if (!isObject(value)) return null
+      const provider = typeof value.provider === 'string' ? value.provider.trim() : ''
+      const model = typeof value.model === 'string' ? value.model.trim() : ''
+      return provider && model ? { provider: provider, model: model } : null
+    }
+
+    function normalizeModelSettings(data) {
+      const raw = isObject(data) ? data : {}
+      const groups = []
+      if (Array.isArray(raw.groups)) {
+        for (const group of raw.groups) {
+          if (!isObject(group) || typeof group.id !== 'string' || !group.id) continue
+          const models = []
+          if (Array.isArray(group.models)) {
+            for (const model of group.models) {
+              if (!isObject(model) || typeof model.id !== 'string' || !model.id) continue
+              const rawReasoning = isObject(model.reasoning) ? model.reasoning : null
+              const efforts = []
+              if (rawReasoning && Array.isArray(rawReasoning.efforts)) {
+                for (const effort of rawReasoning.efforts) {
+                  if (!isObject(effort) || typeof effort.id !== 'string' || !effort.id) continue
+                  efforts.push({
+                    id: effort.id,
+                    name: text(effort.name).trim() || effort.id,
+                    description: text(effort.description).trim(),
+                  })
+                }
+              }
+              models.push({
+                id: model.id,
+                name: text(model.name).trim() || model.id,
+                description: text(model.description).trim(),
+                badge: text(model.badge).trim(),
+                reasoning: efforts.length > 0 || !!rawReasoning,
+                reasoningKnown: model.reasoningKnown === true,
+                efforts: efforts,
+              })
+            }
+          }
+          groups.push({ id: group.id, name: text(group.name).trim() || group.id, models: models })
+        }
+      }
+      return {
+        source: text(raw.source).trim() || 'none',
+        route: normalizeModelRoute(raw.route),
+        selected: normalizeModelRoute(raw.selected),
+        defaultRoute: normalizeModelRoute(raw.default),
+        thinkLevel: typeof raw.thinkLevel === 'string' && raw.thinkLevel.trim() ? raw.thinkLevel.trim() : null,
+        groups: groups,
+      }
+    }
+
+    function findModelInfo(settings, route) {
+      if (!isObject(settings) || !route) return null
+      for (const group of settings.groups || []) {
+        if (group.id !== route.provider) continue
+        for (const model of group.models || []) {
+          if (model.id === route.model) {
+            return { providerName: group.name, modelName: model.name, model: model }
+          }
+        }
+      }
+      return null
+    }
+
+    function findModelMeta(settings, route) {
+      const info = findModelInfo(settings, route)
+      return info ? { providerName: info.providerName, modelName: info.modelName } : null
+    }
+
+    function thinkLabel(effort) {
+      if (!isObject(effort)) return ''
+      // Show the catalog's English effort name verbatim; never localize it.
+      return text(effort.name).trim() || text(effort.id).trim()
+    }
+
+    function modelRouteLabel(settings, route) {
+      const normalized = normalizeModelRoute(route)
+      if (!normalized) return ''
+      const meta = findModelMeta(settings, normalized)
+      const modelName = meta && meta.modelName ? meta.modelName : normalized.model
+      const providerName = meta && meta.providerName ? meta.providerName : normalized.provider
+      return providerName && providerName !== modelName ? providerName + ' / ' + modelName : modelName
     }
 
     function fullNameOf(repo) {
@@ -515,15 +643,19 @@ window.__ModuleLoader__.load({
         updatedAt: snapshot ? snapshot.savedAt : null,
         cacheState: items.length > 0 ? 'hit' : null,
         loading: true,
+        refreshing: false,
+        enriching: false,
         error: null,
         warning: null,
       }
     }
 
     /**
-     * Feeds one period. A saved snapshot renders immediately while the request
-     * runs in the background; the previous list is kept while refreshing, so a
-     * reload never blanks the panel.
+     * Feeds one period in two phases. The Host answers with the list layer
+     * immediately (stale data is served while its background refresh runs);
+     * this hook then polls only while a list refresh or enrichment job is
+     * pending. Model-written intros therefore stream in progressively instead
+     * of holding back the whole board.
      */
     function useFeed(since, refreshKey, lang) {
       const [state, setState] = useState(function () {
@@ -532,8 +664,98 @@ window.__ModuleLoader__.load({
 
       useEffect(
         function () {
-          const controller = new AbortController()
           let alive = true
+          let timer = null
+          let controller = null
+          let lastSnapshotSignature = ''
+
+          function signatureOf(data, items) {
+            let signature = String(data.generatedAt || '') + '|' + items.length
+            for (let index = 0; index < items.length; index += 1) {
+              const item = items[index]
+              signature +=
+                '|' +
+                fullNameOf(item) +
+                ':' +
+                String(item.intro || '').length +
+                ':' +
+                (Array.isArray(item.features) ? item.features.length : 0) +
+                ':' +
+                String(item.image || '').length
+            }
+            return signature
+          }
+
+          function applyPayload(data) {
+            if (!alive) return false
+            const items = Array.isArray(data.items)
+              ? data.items.filter(function (item) {
+                  return isObject(item)
+                })
+              : []
+            const enrichState = isObject(data.enrich) && typeof data.enrich.state === 'string' ? data.enrich.state : null
+            const refreshing = data.refreshing === true
+            const enriching = enrichState === 'pending'
+            const signature = signatureOf(data, items)
+            if (!refreshing && signature !== lastSnapshotSignature) {
+              lastSnapshotSignature = signature
+              writeSnapshot(since, lang, {
+                since: data.since || since,
+                generatedAt: data.generatedAt || null,
+                cache: data.cache || null,
+                items: items,
+              })
+            }
+            setState({
+              since: since,
+              items: items,
+              updatedAt: data.generatedAt || Date.now(),
+              cacheState: isObject(data.cache) && data.cache.state === 'hit' ? 'hit' : 'miss',
+              loading: refreshing,
+              refreshing: refreshing,
+              enriching: enriching,
+              error: null,
+              warning: typeof data.warning === 'string' && data.warning ? data.warning : null,
+            })
+            return refreshing || enriching
+          }
+
+          function request(force) {
+            if (!alive) return
+            controller = new AbortController()
+            const query = new URLSearchParams()
+            query.set('since', since)
+            if (lang) query.set('lang', lang)
+            if (force) query.set('refresh', '1')
+            api('/feed?' + query.toString(), { signal: controller.signal }).then(
+              function (data) {
+                if (!alive) return
+                if (applyPayload(data)) {
+                  timer = setTimeout(function () {
+                    request(false)
+                  }, 800)
+                }
+              },
+              function (error) {
+                if (!alive) return
+                if (error && error.name === 'AbortError') return
+                setState(function (previous) {
+                  if (previous.since !== since) return previous
+                  return {
+                    since: previous.since,
+                    items: previous.items,
+                    updatedAt: previous.updatedAt,
+                    cacheState: previous.cacheState,
+                    loading: false,
+                    refreshing: false,
+                    enriching: false,
+                    error: (error && error.message) || String(error),
+                    warning: previous.warning,
+                  }
+                })
+              },
+            )
+          }
 
           setState(function (previous) {
             const snapshot = readSnapshot(since, lang)
@@ -545,56 +767,19 @@ window.__ModuleLoader__.load({
               updatedAt: keepItems ? previous.updatedAt : snapshot ? snapshot.savedAt : null,
               cacheState: keepItems ? previous.cacheState : snapshotItems.length > 0 ? 'hit' : null,
               loading: true,
+              refreshing: false,
+              enriching: false,
               error: null,
               warning: null,
             }
           })
 
-          const query = new URLSearchParams()
-          query.set('since', since)
-          if (lang) query.set('lang', lang)
-          if (refreshKey > 0) query.set('refresh', '1')
-
-          api('/feed?' + query.toString(), { signal: controller.signal }).then(
-            function (data) {
-              if (!alive) return
-              const items = Array.isArray(data.items)
-                ? data.items.filter(function (item) {
-                    return isObject(item)
-                  })
-                : []
-              writeSnapshot(since, lang, { since: data.since || since, generatedAt: data.generatedAt || null, cache: data.cache || null, items: items })
-              setState({
-                since: since,
-                items: items,
-                updatedAt: data.generatedAt || Date.now(),
-                cacheState: isObject(data.cache) && data.cache.state === 'hit' ? 'hit' : 'miss',
-                loading: false,
-                error: null,
-                warning: typeof data.warning === 'string' && data.warning ? data.warning : null,
-              })
-            },
-            function (error) {
-              if (!alive) return
-              if (error && error.name === 'AbortError') return
-              setState(function (previous) {
-                if (previous.since !== since) return previous
-                return {
-                  since: previous.since,
-                  items: previous.items,
-                  updatedAt: previous.updatedAt,
-                  cacheState: previous.cacheState,
-                  loading: false,
-                  error: (error && error.message) || String(error),
-                  warning: previous.warning,
-                }
-              })
-            },
-          )
+          request(refreshKey > 0)
 
           return function () {
             alive = false
-            controller.abort()
+            if (timer) clearTimeout(timer)
+            if (controller) controller.abort()
           }
         },
         [since, refreshKey, lang],
@@ -1228,6 +1413,15 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('')
       const inputRef = useRef(null)
       const closeRef = useRef(null)
+      const modelButtonRef = useRef(null)
+      const menuRef = useRef(null)
+      const [modelData, setModelData] = useState(null)
+      const [modelStatus, setModelStatus] = useState('idle')
+      const [modelError, setModelError] = useState('')
+      const [modelSaving, setModelSaving] = useState(false)
+      const [modelReload, setModelReload] = useState(0)
+      const [menuOpen, setMenuOpen] = useState(false)
+      const [menuStyle, setMenuStyle] = useState(null)
 
       // Reset the form every time the dialog opens.
       useEffect(
@@ -1236,8 +1430,64 @@ window.__ModuleLoader__.load({
           setToken('')
           setError('')
           setBusy('')
+          setMenuOpen(false)
         },
         [open],
+      )
+
+      // Load the current summary model, the DSH default and the live catalog
+      // whenever the account dialog opens.
+      useEffect(
+        function () {
+          if (!open) return undefined
+          const controller = new AbortController()
+          let alive = true
+          setModelData(null)
+          setModelStatus('loading')
+          setModelError('')
+          setModelSaving(false)
+          setMenuOpen(false)
+          api('/settings', { signal: controller.signal }).then(
+            function (data) {
+              if (!alive) return
+              setModelData(normalizeModelSettings(data))
+              setModelStatus('ready')
+            },
+            function (failure) {
+              if (!alive) return
+              if (failure && failure.name === 'AbortError') return
+              setModelStatus('error')
+              setModelError((failure && failure.message) || t('model.loadFailed'))
+            },
+          )
+          return function () {
+            alive = false
+            controller.abort()
+          }
+        },
+        [open, t, modelReload],
+      )
+
+      // Close the popover on an outside click or a viewport resize.
+      useEffect(
+        function () {
+          if (!open || !menuOpen) return undefined
+          function onPointerDown(event) {
+            if (modelButtonRef.current && modelButtonRef.current.contains(event.target)) return
+            if (menuRef.current && menuRef.current.contains(event.target)) return
+            setMenuOpen(false)
+          }
+          function onResize() {
+            setMenuOpen(false)
+          }
+          document.addEventListener('mousedown', onPointerDown, true)
+          window.addEventListener('resize', onResize)
+          return function () {
+            document.removeEventListener('mousedown', onPointerDown, true)
+            window.removeEventListener('resize', onResize)
+          }
+        },
+        [open, menuOpen],
       )
 
       // Focus the token input (or the close button when the account is set).
@@ -1260,6 +1510,10 @@ window.__ModuleLoader__.load({
           function onKeyDown(event) {
             if (event.key === 'Escape') {
               event.stopPropagation()
+              if (menuOpen) {
+                setMenuOpen(false)
+                return
+              }
               props.onClose()
             }
           }
@@ -1268,7 +1522,7 @@ window.__ModuleLoader__.load({
             document.removeEventListener('keydown', onKeyDown)
           }
         },
-        [open, props.onClose],
+        [open, props.onClose, menuOpen],
       )
 
       function save() {
@@ -1306,7 +1560,134 @@ window.__ModuleLoader__.load({
         )
       }
 
+      function openModelMenu() {
+        const button = modelButtonRef.current
+        if (!button || !modelData || modelSaving || typeof button.getBoundingClientRect !== 'function') return
+        const rect = button.getBoundingClientRect()
+        const viewportWidth = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : 1024
+        const viewportHeight = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 768
+        const width = Math.max(220, Math.min(rect.width, viewportWidth - 24))
+        const left = Math.max(12, Math.min(rect.left, viewportWidth - width - 12))
+        const spaceBelow = viewportHeight - rect.bottom - 12
+        const spaceAbove = rect.top - 12
+        const openUp = spaceBelow < 180 && spaceAbove > spaceBelow
+        const height = Math.max(120, Math.min(300, openUp ? spaceAbove : spaceBelow))
+        const style = {
+          left: Math.round(left) + 'px',
+          width: Math.round(width) + 'px',
+          maxHeight: Math.round(height) + 'px',
+        }
+        if (openUp) style.bottom = Math.round(viewportHeight - rect.top + 6) + 'px'
+        else style.top = Math.round(rect.bottom + 6) + 'px'
+        setMenuStyle(style)
+        setMenuOpen(true)
+      }
+
+      function toggleModelMenu() {
+        if (modelSaving) return
+        if (menuOpen) {
+          setMenuOpen(false)
+          return
+        }
+        openModelMenu()
+      }
+
+      function chooseModel(route) {
+        if (modelSaving) return
+        const normalized = normalizeModelRoute(route)
+        const currentSource = modelData ? modelData.source : 'none'
+        const currentRoute = modelData ? modelData.route : null
+        if (!normalized && currentSource === 'default') {
+          setMenuOpen(false)
+          return
+        }
+        if (
+          normalized
+          && currentSource === 'selected'
+          && currentRoute
+          && currentRoute.provider === normalized.provider
+          && currentRoute.model === normalized.model
+        ) {
+          setMenuOpen(false)
+          return
+        }
+        setModelSaving(true)
+        setModelError('')
+        const body = normalized
+          ? { provider: normalized.provider, model: normalized.model }
+          : { mode: 'default' }
+        api('/settings', { method: 'POST', body: body }).then(
+          function (data) {
+            setModelSaving(false)
+            setModelData(normalizeModelSettings(data))
+            setModelStatus('ready')
+            setMenuOpen(false)
+          },
+          function (failure) {
+            setModelSaving(false)
+            setModelError((failure && failure.message) || t('model.saveFailed'))
+          },
+        )
+      }
+
+      function chooseThinkLevel(effortId) {
+        if (modelSaving) return
+        const id = text(effortId).trim()
+        if (!id) return
+        if (modelData && modelData.thinkLevel === id) return
+        setModelSaving(true)
+        setModelError('')
+        api('/settings', { method: 'POST', body: { thinkLevel: id } }).then(
+          function (data) {
+            setModelSaving(false)
+            setModelData(normalizeModelSettings(data))
+            setModelStatus('ready')
+          },
+          function (failure) {
+            setModelSaving(false)
+            setModelError((failure && failure.message) || t('think.saveFailed'))
+          },
+        )
+      }
+
       if (!open) return null
+
+      const modelSource = modelData ? modelData.source : 'none'
+      const modelRoute = modelData ? modelData.route : null
+      const modelMeta = findModelMeta(modelData, modelRoute)
+      const defaultModelRoute = modelData ? modelData.defaultRoute : null
+      const modelProviderName = modelMeta && modelMeta.providerName
+        ? modelMeta.providerName
+        : modelRoute ? modelRoute.provider : ''
+      const modelLoading = modelStatus === 'loading' && !modelData
+      const modelTitle = modelRoute
+        ? (modelMeta && modelMeta.modelName ? modelMeta.modelName : modelRoute.model)
+        : modelLoading
+          ? t('model.loading')
+          : modelStatus === 'error'
+            ? t('model.loadFailed')
+            : modelSource === 'default'
+              ? t('model.noDefault')
+              : t('model.sourceNone')
+      const modelSourceLabel = modelSource === 'default'
+        ? t('model.sourceDefault')
+        : modelSource === 'selected'
+          ? t('model.sourceSelected')
+          : modelSource === 'config'
+            ? t('model.sourceConfig')
+            : ''
+      const modelSubtitle = modelRoute
+        ? modelSourceLabel + (modelProviderName ? ' · ' + modelProviderName : '')
+        : ''
+      const hasModelOptions = !!modelData && modelData.groups.some(function (group) { return group.models.length > 0 })
+      const effectiveModelInfo = findModelInfo(modelData, modelRoute)
+      const thinkModel = effectiveModelInfo ? effectiveModelInfo.model : null
+      const thinkEfforts = thinkModel && Array.isArray(thinkModel.efforts) ? thinkModel.efforts : []
+      const savedThink = modelData ? modelData.thinkLevel : null
+      const thinkSelected = thinkEfforts.length > 0
+        ? (savedThink && thinkEfforts.some(function (effort) { return effort.id === savedThink }) ? savedThink : thinkEfforts[0].id)
+        : null
+      const thinkUnavailable = !!(thinkModel && thinkModel.reasoningKnown && thinkEfforts.length === 0)
 
       const body = []
       body.push(
@@ -1378,6 +1759,93 @@ window.__ModuleLoader__.load({
         )
       }
 
+      body.push(h('div', { className: 'gtm-dialog-sep', key: 'model-sep' }))
+      body.push(
+        h(
+          'div',
+          { className: 'gtm-field gtm-model-field', key: 'model' },
+          h('span', { className: 'gtm-label', id: 'gtm-model-label' }, t('model.section')),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'gtm-model-trigger',
+              ref: modelButtonRef,
+              'aria-haspopup': 'listbox',
+              'aria-expanded': menuOpen ? 'true' : 'false',
+              'aria-labelledby': 'gtm-model-label gtm-model-value',
+              'aria-busy': modelLoading ? 'true' : undefined,
+              disabled: modelLoading || modelSaving || !modelData,
+              onClick: toggleModelMenu,
+            },
+            h(
+              'span',
+              { className: 'gtm-model-trigger-main' },
+              h('span', { className: 'gtm-model-trigger-name', id: 'gtm-model-value' }, modelTitle),
+              modelSubtitle ? h('span', { className: 'gtm-model-trigger-sub' }, modelSubtitle) : null,
+            ),
+            h('span', { className: 'gtm-model-caret', 'aria-hidden': 'true' }, modelSaving ? '…' : '▾'),
+          ),
+          thinkEfforts.length > 0
+            ? h(
+                'div',
+                { className: 'gtm-think', key: 'think' },
+                h(
+                  'div',
+                  { className: 'gtm-think-head' },
+                  h('span', { className: 'gtm-think-label' }, t('think.label')),
+                  modelSaving ? h('span', { className: 'gtm-think-note' }, t('model.saving')) : null,
+                ),
+                h(
+                  'div',
+                  { className: 'gtm-think-options', role: 'group', 'aria-label': t('think.label') },
+                  thinkEfforts.map(function (effort) {
+                    const active = thinkSelected === effort.id
+                    return h(
+                      'button',
+                      {
+                        type: 'button',
+                        key: effort.id,
+                        className: 'gtm-think-option',
+                        'data-active': active ? '1' : '0',
+                        'aria-pressed': active ? 'true' : 'false',
+                        disabled: modelSaving,
+                        title: effort.description || undefined,
+                        onClick: function () {
+                          chooseThinkLevel(effort.id)
+                        },
+                      },
+                      thinkLabel(effort),
+                    )
+                  }),
+                ),
+              )
+            : thinkUnavailable
+              ? h('p', { className: 'gtm-hint gtm-think-hint', key: 'think-unavailable' }, t('think.unavailable'))
+              : null,
+          modelError
+            ? h(
+                'p',
+                { className: 'gtm-dialog-error gtm-model-error', role: 'alert' },
+                modelError,
+                modelStatus === 'error'
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'gtm-model-retry',
+                        onClick: function () {
+                          setModelReload(modelReload + 1)
+                        },
+                      },
+                      t('model.retry'),
+                    )
+                  : null,
+              )
+            : null,
+        ),
+      )
+
       if (error) {
         body.push(h('p', { className: 'gtm-dialog-error', key: 'error', role: 'alert' }, error))
       }
@@ -1413,6 +1881,89 @@ window.__ModuleLoader__.load({
         ),
       )
 
+      const menuItems = []
+      if (menuOpen && modelData) {
+        const isDefaultSource = modelSource === 'default'
+        menuItems.push(
+          h(
+            'button',
+            {
+              type: 'button',
+              key: 'follow-default',
+              role: 'option',
+              'aria-selected': isDefaultSource ? 'true' : 'false',
+              className: 'gtm-model-option' + (isDefaultSource ? ' gtm-model-option-active' : ''),
+              disabled: modelSaving,
+              onClick: function () {
+                chooseModel(null)
+              },
+            },
+            h(
+              'span',
+              { className: 'gtm-model-option-row' },
+              h('span', { className: 'gtm-model-option-name' }, t('model.followDefault')),
+              isDefaultSource ? h('span', { className: 'gtm-model-check', 'aria-hidden': 'true' }, '✓') : null,
+            ),
+            h(
+              'span',
+              { className: 'gtm-model-option-desc' },
+              defaultModelRoute ? modelRouteLabel(modelData, defaultModelRoute) : t('model.noDefault'),
+            ),
+          ),
+        )
+        if (!hasModelOptions) {
+          menuItems.push(h('div', { className: 'gtm-model-empty', key: 'empty' }, t('model.noModels')))
+        } else {
+          modelData.groups.forEach(function (group) {
+            if (!group.models.length) return
+            const rows = group.models.map(function (model) {
+              const active = modelSource !== 'default'
+                && modelRoute
+                && modelRoute.provider === group.id
+                && modelRoute.model === model.id
+              return h(
+                'button',
+                {
+                  type: 'button',
+                  key: group.id + ':' + model.id,
+                  role: 'option',
+                  'aria-selected': active ? 'true' : 'false',
+                  className: 'gtm-model-option' + (active ? ' gtm-model-option-active' : ''),
+                  disabled: modelSaving,
+                  onClick: function () {
+                    chooseModel({ provider: group.id, model: model.id })
+                  },
+                },
+                h(
+                  'span',
+                  { className: 'gtm-model-option-row' },
+                  h('span', { className: 'gtm-model-option-name' }, model.name),
+                  model.reasoning
+                    ? h('span', { className: 'gtm-model-tag', 'data-kind': 'reasoning' }, t('model.reasoning'))
+                    : model.reasoningKnown
+                      ? h('span', { className: 'gtm-model-tag' }, t('model.nonReasoning'))
+                      : null,
+                  model.badge ? h('span', { className: 'gtm-model-tag gtm-model-badge' }, model.badge) : null,
+                  active ? h('span', { className: 'gtm-model-check', 'aria-hidden': 'true' }, '✓') : null,
+                ),
+                model.description
+                  ? h('span', { className: 'gtm-model-option-desc' }, model.description)
+                  : null,
+              )
+            })
+            menuItems.push(
+              h(
+                'div',
+                { className: 'gtm-model-group', key: 'group-' + group.id },
+                h('div', { className: 'gtm-model-group-name' }, group.name),
+                rows,
+              ),
+            )
+          })
+        }
+      }
+
+
       return h(
         'div',
         {
@@ -1428,9 +1979,26 @@ window.__ModuleLoader__.load({
             role: 'dialog',
             'aria-modal': 'true',
             'aria-labelledby': 'gtm-account-title',
+            onScroll: function () {
+              if (menuOpen) setMenuOpen(false)
+            },
           },
           body,
         ),
+        menuOpen && menuStyle && modelData
+          ? h(
+              'div',
+              {
+                className: 'gtm-model-popover',
+                key: 'model-popover',
+                ref: menuRef,
+                style: menuStyle,
+                role: 'listbox',
+                'aria-label': t('model.menuAria'),
+              },
+              menuItems,
+            )
+          : null,
       )
     }
 
@@ -1537,6 +2105,43 @@ window.__ModuleLoader__.load({
       '.gtm-input{width:100%;height:32px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;padding:0 10px;outline:none}',
       '.gtm-input:focus{border-color:var(--dsw-alias-brand-primary)}',
       '.gtm-hint{margin:0;font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
+      '.gtm-dialog-sep{height:1px;background:var(--dsw-alias-border-l1);margin:0}',
+      '.gtm-model-field{position:relative;gap:7px}',
+      '.gtm-model-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;text-align:left;padding:8px 10px;cursor:pointer;outline:none}',
+      '.gtm-model-trigger:hover{border-color:var(--dsw-alias-brand-primary)}',
+      '.gtm-model-trigger:focus-visible{border-color:var(--dsw-alias-brand-primary)}',
+      '.gtm-model-trigger:disabled{opacity:.65;cursor:default}',
+      '.gtm-model-trigger-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}',
+      '.gtm-model-trigger-name{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.gtm-model-trigger-sub{font-size:11.5px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.gtm-model-caret{flex:none;color:var(--dsw-alias-label-secondary);font-size:11px}',
+      '.gtm-model-popover{position:fixed;z-index:2;display:flex;flex-direction:column;gap:2px;padding:5px;overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 10px 28px rgba(0,0,0,.18)}',
+      '.gtm-model-group{display:flex;flex-direction:column;gap:2px;padding:2px 0}',
+      '.gtm-model-group-name{padding:5px 8px 3px;font-size:11px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
+      '.gtm-model-option{width:100%;display:flex;flex-direction:column;gap:2px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;padding:7px 8px;cursor:pointer}',
+      '.gtm-model-option:hover{background:var(--dsw-alias-bg-layer-2)}',
+      '.gtm-model-option[aria-selected="true"]{background:var(--dsw-alias-bg-layer-2)}',
+      '.gtm-model-option:focus-visible{outline:1px solid var(--dsw-alias-brand-primary);outline-offset:-1px}',
+      '.gtm-model-option:disabled{opacity:.6;cursor:default}',
+      '.gtm-model-option-row{display:flex;align-items:center;gap:6px;min-width:0}',
+      '.gtm-model-option-name{font-size:12.5px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.gtm-model-option-desc{font-size:11.5px;line-height:1.45;color:var(--dsw-alias-label-secondary);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}',
+      '.gtm-model-tag{flex:none;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:0 6px;font-size:10.5px;line-height:17px;color:var(--dsw-alias-label-secondary);white-space:nowrap}',
+      '.gtm-model-tag[data-kind="reasoning"]{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}',
+      '.gtm-model-check{flex:none;color:var(--dsw-alias-brand-primary);font-size:12px;font-weight:700}',
+      '.gtm-model-empty{padding:10px 8px;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.gtm-model-error{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}',
+      '.gtm-model-retry{flex:none;border:0;background:none;color:var(--dsw-alias-brand-primary);font:inherit;font-size:12px;padding:0;cursor:pointer;text-decoration:underline}',
+      '.gtm-think{display:flex;flex-direction:column;gap:6px;margin-top:2px}',
+      '.gtm-think-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}',
+      '.gtm-think-label{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary)}',
+      '.gtm-think-note{font-size:11px;color:var(--dsw-alias-label-secondary)}',
+      '.gtm-think-options{display:flex;align-items:center;gap:5px;flex-wrap:wrap}',
+      '.gtm-think-option{height:26px;padding:0 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;line-height:1;cursor:pointer;white-space:nowrap}',
+      '.gtm-think-option:hover:not(:disabled){color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-brand-primary)}',
+      '.gtm-think-option:focus-visible{outline:1px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
+      '.gtm-think-option:disabled{opacity:.6;cursor:default}',
+      '.gtm-think-option[data-active="1"]{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}',
       '.gtm-link{font-size:11.5px;color:var(--dsw-alias-brand-primary);text-decoration:none}',
       '.gtm-link:hover{text-decoration:underline}',
       '.gtm-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}',
@@ -1584,6 +2189,13 @@ window.__ModuleLoader__.load({
       '.gtm-root[data-style="elevated"] .gtm-input{border-color:transparent;background:var(--gtm-surf-ctl);box-shadow:inset 0 -1px 0 var(--dsw-alias-border-l1)}',
       '.gtm-root[data-style="elevated"] .gtm-input:focus{border-color:transparent;background:var(--gtm-surf-ctl-hi);box-shadow:inset 0 -2px 0 var(--dsw-alias-brand-primary)}',
       '.gtm-root[data-style="elevated"] .gtm-account-box{border-color:transparent;background:var(--gtm-surf-ctl);box-shadow:var(--gtm-e0)}',
+      '.gtm-root[data-style="elevated"] .gtm-model-trigger{border-color:transparent;background:var(--gtm-surf-ctl);box-shadow:inset 0 -1px 0 var(--dsw-alias-border-l1)}',
+      '.gtm-root[data-style="elevated"] .gtm-model-trigger:hover{background:var(--gtm-surf-ctl-hi)}',
+      '.gtm-root[data-style="elevated"] .gtm-model-popover{border-color:transparent;background:var(--gtm-surf-dlg);box-shadow:var(--gtm-e2)}',
+      '.gtm-root[data-style="elevated"] .gtm-model-option:hover,.gtm-root[data-style="elevated"] .gtm-model-option[aria-selected="true"]{background:var(--gtm-surf-ctl)}',
+      '.gtm-root[data-style="elevated"] .gtm-think-option{border-color:transparent;background:var(--gtm-surf-ctl);box-shadow:var(--gtm-e0)}',
+      '.gtm-root[data-style="elevated"] .gtm-think-option:hover:not(:disabled){background:var(--gtm-surf-ctl-hi);box-shadow:var(--gtm-e1)}',
+      '.gtm-root[data-style="elevated"] .gtm-think-option[data-active="1"]{color:var(--dsw-alias-brand-primary);background:var(--gtm-surf-active);box-shadow:var(--gtm-e1)}',
       '.gtm-root[data-style="elevated"] .gtm-inline-error,.gtm-root[data-style="elevated"] .gtm-inline-warn{background:var(--gtm-surf-ctl);box-shadow:var(--gtm-e0)}',
       '.gtm-root[data-style="elevated"] .gtm-empty{border-color:transparent;border-style:solid;background:var(--gtm-surf);box-shadow:var(--gtm-e1)}',
       // Inside cards: tonal chips/badges/avatars replace outlined ones.
@@ -1709,7 +2321,9 @@ window.__ModuleLoader__.load({
             const key = lang + ':' + period
             if (done.has(key)) return
             done.add(key)
-            api('/feed?since=' + period + '&lang=' + lang).then(
+            // List-only prefetch: do not take model slots away from the board
+            // the user is actually looking at. Enrichment starts on switch.
+            api('/feed?since=' + period + '&lang=' + lang + '&enrich=0').then(
               function (data) {
                 const items = Array.isArray(data.items)
                   ? data.items.filter(function (item) {
@@ -1959,6 +2573,7 @@ window.__ModuleLoader__.load({
 
       const noteChildren = []
       if (feed.loading) noteChildren.push(h('span', { key: 'busy' }, t('refreshing')))
+      else if (feed.enriching) noteChildren.push(h('span', { key: 'enriching' }, t('enriching')))
       if (feed.updatedAt) {
         if (noteChildren.length > 0) noteChildren.push(h('span', { key: 'sep' }, '·'))
         noteChildren.push(

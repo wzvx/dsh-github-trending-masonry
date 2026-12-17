@@ -53,12 +53,20 @@ function standardHandler(url) {
 }
 
 /** A fresh enricher entry for octo/demo so warmup never touches GitHub's README routes. */
-function freshCache() {
+function freshCache(lang = 'zh') {
+  const english = lang === 'en'
   return {
     version: 3,
     updatedAt: new Date().toISOString(),
     entries: {
-      'octo/demo': { fetchedAt: Date.now(), intro: '一个演示项目。', features: ['演示'], image: BANNER },
+      'octo/demo': {
+        fetchedAt: Date.now(),
+        intro: english
+          ? 'A demo project used by the warmup test keeps doing one useful thing reliably for a long while.'
+          : '一个演示项目。',
+        features: english ? ['Demo feature'] : ['演示'],
+        image: BANNER,
+      },
     },
   }
 }
@@ -83,7 +91,32 @@ function boot(options = {}) {
     logger: { info() {} },
   }
   apply(ctx, { dataDir, summaries: false, warmup: true, warmupDelayMs: 5 })
-  return { dataDir }
+  return { dataDir, routes: new Map(registered.map((definition) => [definition.path, definition])) }
+}
+
+/** Call the /health route to observe when the background warmup has settled. */
+function health(app) {
+  return new Promise((resolve) => {
+    const res = {
+      statusCode: 200,
+      headers: {},
+      setHeader(name, value) {
+        this.headers[String(name).toLowerCase()] = value
+      },
+      end(body) {
+        resolve(JSON.parse(String(body)))
+      },
+    }
+    app.routes.get(`${BASE}/health`).handler(
+      {
+        method: 'GET',
+        url: `${BASE}/health`,
+        headers: { host: '127.0.0.1:51976', 'sec-fetch-site': 'same-origin' },
+        socket: { remoteAddress: '127.0.0.1' },
+      },
+      res,
+    )
+  })
 }
 
 function dispose(dir) {
@@ -133,6 +166,7 @@ test('startup warmup rebuilds the board and mirrors its images without any panel
       }),
       'warmup never mirrored the banner/avatar',
     )
+    assert.ok(await until(async () => Boolean((await health(app)).warmup)), 'warmup never settled')
     assert.ok(!stub.calls.some((url) => url.startsWith('https://raw.githubusercontent.com/octo/')), 'enricher cache was ignored')
     assert.ok(!stub.calls.some((url) => url.includes(BASE)), 'warmup must not go through the panel routes')
   } finally {
@@ -143,13 +177,14 @@ test('startup warmup rebuilds the board and mirrors its images without any panel
 
 test('warmup follows the board the panel last requested', async () => {
   const app = boot({
-    cache: freshCache(),
+    cache: freshCache('en'),
     state: { version: 1, account: null, stars: {}, token: null, lastFeed: { since: 'weekly', lang: 'en' } },
   })
   const stub = stubFetch(standardHandler)
   try {
     const feedFile = path.join(app.dataDir, 'feed-weekly-en.json')
     assert.ok(await until(() => fs.existsSync(feedFile)), 'warmup did not honour the remembered board')
+    assert.ok(await until(async () => Boolean((await health(app)).warmup)), 'warmup never settled')
     assert.ok(stub.calls.some((url) => url === 'https://github.com/trending?since=weekly'))
     assert.ok(!fs.existsSync(path.join(app.dataDir, 'feed-daily-zh.json')), 'warmup also scraped the default board')
   } finally {
@@ -177,11 +212,19 @@ test('a restart inside the TTL warmup window does not re-scrape or re-mirror', a
       }),
       'first warmup never mirrored both images',
     )
+    assert.ok(await until(async () => Boolean((await health(first)).warmup)), 'first warmup never settled')
+    const firstWarmupAt = (await health(first)).warmup.at
     const callsAfterFirst = stub.calls.length
     assert.equal(trendingScrapes(stub.calls), 1)
     // Second boot = a quick DSH restart on the same data directory.
-    boot({ dataDir, cache: freshCache() })
-    await new Promise((resolve) => setTimeout(resolve, 250))
+    const second = boot({ dataDir, cache: freshCache() })
+    assert.ok(
+      await until(async () => {
+        const warmup = (await health(second)).warmup
+        return warmup && warmup.at !== firstWarmupAt ? warmup : null
+      }),
+      'second warmup never settled',
+    )
     assert.equal(trendingScrapes(stub.calls), 1, 'fresh disk cache was re-scraped')
     assert.equal(stub.calls.length, callsAfterFirst, 'warm re-boot hit the network at all')
   } finally {

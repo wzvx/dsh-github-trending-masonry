@@ -88,12 +88,12 @@ function jsonReq(payload, overrides = {}) {
   return request
 }
 
-test('all six panel routes are registered', () => {
+test('all seven panel routes are registered', () => {
   const { byPath, dispose } = boot(undefined)
   try {
     assert.deepEqual(
       [...byPath.keys()].sort(),
-      [`${BASE}/account`, `${BASE}/feed`, `${BASE}/health`, `${BASE}/image`, `${BASE}/star`, `${BASE}/state`].sort(),
+      [`${BASE}/account`, `${BASE}/feed`, `${BASE}/health`, `${BASE}/image`, `${BASE}/settings`, `${BASE}/star`, `${BASE}/state`].sort(),
     )
   } finally {
     dispose()

@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.4.0 - 2026-12-17
+
+- Two-phase feed refresh: the Host returns the Trending list as soon as the
+  list cache is read or refreshed, merges whatever README intros are cached,
+  and generates missing model summaries in a background job that the panel
+  polls (`enrich.state: pending|done`). Opening or refreshing no longer waits
+  for every new repository's summary.
+- Stale boards are served immediately while the list refresh runs in the
+  background (stale-while-revalidate), with a short retry backoff after a
+  failed background refresh.
+- README fetches and model generation are separate stages now: all missing
+  READMEs are fetched first (deduplicated, up to 12 concurrent requests), then
+  summaries run with the configured concurrency. A slow model call no longer
+  holds the worker needed to fetch the next README.
+- Background tab prefetch requests the list only (`enrich=0`), so summaries
+  for boards the user has not opened never compete with the visible board.
+- Startup warmup still refreshes the last board and mirrors its images, while
+  waiting for enrichment off the panel's request path.
+- Shorter model calls: the summarizer now sends a 3,000-character README
+  excerpt (was 8,000) and defaults to an 800-token output cap (was 1,600).
+  Both are configurable via `summaryInputChars` / `summaryMaxTokens`.
+- Each board's enrichment now has a soft deadline (`enrichDeadlineMs`, 8 s by
+  default). At the deadline the panel stops polling, queued model/translation
+  work is skipped, and calls already in flight finish in the background and
+  write the cache for the next open or refresh.
+- README lookup has a total per-repository deadline (`readmeTimeoutMs`, 12 s
+  by default): the primary `README.md` gets a 3 s slice, then the GitHub API,
+  lowercase/rst variants and the Host fallback are raced in parallel. One
+  stalled transport can no longer consume the whole budget or block the others.
+- Trending fetch now hedges: if the direct request is still pending after
+  1.5 s (or fails sooner), the Host fallback transport starts alongside it with
+  the remaining time budget; the first valid HTML wins and aborts the other.
+- Header art for a board's repositories is pre-mirrored while summaries are
+  generated; the summary cache is persisted without waiting for those image
+  downloads.
+- Added a summary-model picker to the GitHub account dialog: a clickable
+  popover grouped by provider, defaulting to the current DSH model and showing
+  reasoning / non-reasoning tags so a faster non-reasoning model is easy to
+  choose. The choice is saved immediately, is independent of the GitHub
+  connection, and applies to subsequent summaries without a restart (cached
+  summaries are kept).
+- The new `GET/POST /settings` host route projects the live model catalog and
+  stores the tri-state `state.json.summaryRoute` preference: absent = legacy
+  `summaryProvider`/`summaryModel` config or current default, explicit
+  `null` = follow the current default even over that config, object = the
+  model chosen in the dialog.
+- Added a **Think level** control under the model picker in the same dialog.
+  It lists the effective model's advertised reasoning efforts exactly as DSH
+  reports them (ids, order and count differ per model; the UI shows the
+  catalog's English effort name verbatim, e.g. Off / Low / High / Max, with
+  no localization), saves a choice on its own via `POST /settings
+  {thinkLevel}` into `state.json.summaryThinkLevel`, and sends the raw effort
+  id as `reasoningEffort` on subsequent summary calls. With no saved level, or
+  a level the selected model does not advertise, summaries fall back to the
+  model's lowest effort (the previous behavior). An Off chip is shown only
+  when the model declares an `off` effort; when it does not, the row shows
+  only the advertised chips, with no hint copy. The explanatory small print
+  under the model picker and Think level row has been removed.
+
 ## 0.3.3 - 2026-12-03
 
 - Published a public support address (`wzvxio@gmail.com`) wherever a user or a
